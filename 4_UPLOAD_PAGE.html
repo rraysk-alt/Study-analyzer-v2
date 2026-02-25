@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Study Analyzer — Multi-Checklist Evaluation</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #e2e8f0;
+    padding: 24px;
+  }
+
+  .container {
+    max-width: 680px;
+    width: 100%;
+  }
+
+  .logo {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .logo svg {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 12px;
+  }
+
+  .logo h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #818cf8, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo p {
+    color: #94a3b8;
+    font-size: 14px;
+    margin-top: 6px;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.5;
+  }
+
+  .card {
+    background: rgba(30, 41, 59, 0.8);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    border-radius: 16px;
+    padding: 40px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+  }
+
+  .drop-zone {
+    border: 2px dashed rgba(129, 140, 248, 0.3);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(129, 140, 248, 0.03);
+  }
+
+  .drop-zone:hover,
+  .drop-zone.drag-over {
+    border-color: #818cf8;
+    background: rgba(129, 140, 248, 0.08);
+    transform: scale(1.01);
+  }
+
+  .drop-zone svg {
+    width: 48px;
+    height: 48px;
+    color: #818cf8;
+    margin-bottom: 16px;
+  }
+
+  .drop-zone h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 6px;
+  }
+
+  .drop-zone p {
+    font-size: 13px;
+    color: #64748b;
+  }
+
+  .file-info {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: rgba(129, 140, 248, 0.08);
+    border: 1px solid rgba(129, 140, 248, 0.2);
+    border-radius: 10px;
+    margin-top: 20px;
+  }
+
+  .file-info.show {
+    display: flex;
+  }
+
+  .file-info .file-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: rgba(129, 140, 248, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .file-info .file-details {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .file-info .file-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-info .file-size {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .file-info .remove-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(239, 68, 68, 0.1);
+    color: #ef4444;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+
+  .file-info .remove-btn:hover {
+    background: rgba(239, 68, 68, 0.2);
+  }
+
+  .submit-btn {
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .submit-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+  }
+
+  .submit-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    display: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .submit-btn.loading .spinner { display: block; }
+  .submit-btn.loading .btn-text { display: none; }
+  .submit-btn.loading .btn-loading-text { display: inline; }
+  .btn-loading-text { display: none; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Checklist framework badges */
+  .frameworks-section {
+    margin-top: 24px;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+  }
+
+  .frameworks-section h4 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #818cf8;
+    margin-bottom: 14px;
+  }
+
+  .frameworks-section p {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
+
+  .framework-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    border: 1px solid;
+  }
+
+  .badge-consort   { background: rgba(220,38,38,0.1); border-color: rgba(220,38,38,0.3); color: #fca5a5; }
+  .badge-spirit    { background: rgba(234,88,12,0.1); border-color: rgba(234,88,12,0.3); color: #fdba74; }
+  .badge-stard     { background: rgba(37,99,235,0.1); border-color: rgba(37,99,235,0.3); color: #93c5fd; }
+  .badge-tripod    { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.3); color: #c4b5fd; }
+  .badge-tripodllm { background: rgba(147,51,234,0.1); border-color: rgba(147,51,234,0.3); color: #d8b4fe; }
+  .badge-chart     { background: rgba(8,145,178,0.1); border-color: rgba(8,145,178,0.3); color: #67e8f9; }
+  .badge-prisma    { background: rgba(5,150,105,0.1); border-color: rgba(5,150,105,0.3); color: #6ee7b7; }
+  .badge-decide    { background: rgba(217,119,6,0.1); border-color: rgba(217,119,6,0.3); color: #fcd34d; }
+  .badge-kwak      { background: rgba(79,70,229,0.1); border-color: rgba(79,70,229,0.3); color: #a5b4fc; }
+  .badge-probast   { background: rgba(190,24,93,0.1); border-color: rgba(190,24,93,0.3); color: #f9a8d4; }
+
+  .badge .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .badge-consort .dot   { background: #dc2626; }
+  .badge-spirit .dot    { background: #ea580c; }
+  .badge-stard .dot     { background: #2563eb; }
+  .badge-tripod .dot    { background: #7c3aed; }
+  .badge-tripodllm .dot { background: #9333ea; }
+  .badge-chart .dot     { background: #0891b2; }
+  .badge-prisma .dot    { background: #059669; }
+  .badge-decide .dot    { background: #d97706; }
+  .badge-kwak .dot      { background: #4f46e5; }
+  .badge-probast .dot   { background: #be185d; }
+
+  .how-it-works {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(148, 163, 184, 0.08);
+  }
+
+  .how-it-works h4 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #818cf8;
+    margin-bottom: 12px;
+  }
+
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(129, 140, 248, 0.15);
+    color: #818cf8;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .error-msg {
+    display: none;
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 8px;
+    color: #fca5a5;
+    font-size: 13px;
+  }
+
+  .error-msg.show { display: block; }
+
+  input[type="file"] { display: none; }
+
+  .footer {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 11px;
+    color: #475569;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.5">
+      <path d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714a2.25 2.25 0 0 0 .659 1.591L19 14.5m-4.75-11.396c.251.023.501.05.75.082M5 14.5l-1.456 1.456a2.25 2.25 0 0 0-.659 1.591v1.703a.75.75 0 0 0 .75.75h16.73a.75.75 0 0 0 .75-.75v-1.703a2.25 2.25 0 0 0-.659-1.591L19 14.5M5 14.5h14"/>
+    </svg>
+    <h1>AI Study Analyzer</h1>
+    <p>Upload a healthcare AI study and get an automatic evaluation against the correct reporting checklist for the study type</p>
+  </div>
+
+  <div class="card">
+    <form id="uploadForm" enctype="multipart/form-data">
+      <div class="drop-zone" id="dropZone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
+        </svg>
+        <h3>Upload your study (PDF)</h3>
+        <p>Drag & drop or click to browse — max 25 MB</p>
+      </div>
+
+      <input type="file" id="fileInput" name="file" accept=".pdf">
+
+      <div class="file-info" id="fileInfo">
+        <div class="file-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><path d="M7 21h10a2 2 0 0 0 2-2V9l-5-5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="file-details">
+          <div class="file-name" id="fileName"></div>
+          <div class="file-size" id="fileSize"></div>
+        </div>
+        <button type="button" class="remove-btn" id="removeFile">&times;</button>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <button type="submit" class="submit-btn" id="submitBtn" disabled>
+        <div class="spinner"></div>
+        <span class="btn-text">Analyze Study</span>
+        <span class="btn-loading-text">Classifying study &amp; running checklist analysis...</span>
+      </button>
+    </form>
+
+    <div class="frameworks-section">
+      <h4>Supported Frameworks</h4>
+      <p>The system auto-detects your study type and applies the matching reporting checklist:</p>
+      <div class="framework-badges">
+        <span class="badge badge-consort"><span class="dot"></span>CONSORT-AI</span>
+        <span class="badge badge-spirit"><span class="dot"></span>SPIRIT-AI</span>
+        <span class="badge badge-stard"><span class="dot"></span>STARD-AI</span>
+        <span class="badge badge-tripod"><span class="dot"></span>TRIPOD+AI</span>
+        <span class="badge badge-tripodllm"><span class="dot"></span>TRIPOD-LLM</span>
+        <span class="badge badge-chart"><span class="dot"></span>CHART-AI</span>
+        <span class="badge badge-prisma"><span class="dot"></span>PRISMA-trAIce</span>
+        <span class="badge badge-decide"><span class="dot"></span>DECIDE-AI</span>
+        <span class="badge badge-kwak"><span class="dot"></span>Kwak &amp; Kim</span>
+        <span class="badge badge-probast"><span class="dot"></span>PROBAST</span>
+      </div>
+
+      <div class="how-it-works">
+        <h4>How it works</h4>
+        <div class="steps">
+          <div class="step"><span class="step-num">1</span><span>Upload a published PDF study on AI in healthcare</span></div>
+          <div class="step"><span class="step-num">2</span><span>AI reads the abstract to classify the study type (RCT, diagnostic, prediction model, LLM, chatbot, systematic review, etc.)</span></div>
+          <div class="step"><span class="step-num">3</span><span>The correct reporting checklist is selected and every item is evaluated against the full text</span></div>
+          <div class="step"><span class="step-num">4</span><span>You receive a branded report with verdict, score/100, and item-by-item breakdown</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    American Academy of AI in Dentistry (AAAID) &bull; Automated reporting checklist evaluation<br>
+    Frameworks: CONSORT-AI, SPIRIT-AI, STARD-AI, TRIPOD+AI, TRIPOD-LLM, CHART-AI, PRISMA-trAIce, DECIDE-AI, Kwak &amp; Kim (2025), PROBAST
+  </div>
+</div>
+
+<script>
+  // ===== CONFIGURATION =====
+  // Replace this URL with your n8n webhook URL
+  const WEBHOOK_URL = 'https://marketing-nam.app.n8n.cloud/webhook/analyze-study-v2';
+  // ==========================
+
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileName = document.getElementById('fileName');
+  const fileSize = document.getElementById('fileSize');
+  const removeFile = document.getElementById('removeFile');
+  const submitBtn = document.getElementById('submitBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const form = document.getElementById('uploadForm');
+
+  let selectedFile = null;
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorMsg.classList.add('show');
+    setTimeout(() => errorMsg.classList.remove('show'), 6000);
+  }
+
+  function setFile(file) {
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
+      showError('Please upload a PDF file.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      showError('File exceeds the 25 MB limit.');
+      return;
+    }
+    selectedFile = file;
+    fileName.textContent = file.name;
+    fileSize.textContent = formatSize(file.size);
+    fileInfo.classList.add('show');
+    submitBtn.disabled = false;
+    dropZone.style.display = 'none';
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = '';
+    fileInfo.classList.remove('show');
+    submitBtn.disabled = true;
+    dropZone.style.display = '';
+  }
+
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('drag-over');
+  });
+
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) setFile(fileInput.files[0]);
+  });
+
+  removeFile.addEventListener('click', clearFile);
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    if (WEBHOOK_URL.includes('YOUR_N8N_WEBHOOK_URL')) {
+      showError('Please configure the webhook URL in this HTML file first.');
+      return;
+    }
+
+    submitBtn.classList.add('loading');
+    submitBtn.disabled = true;
+    errorMsg.classList.remove('show');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      const response = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'cors',
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+
+      const html = await response.text();
+
+      if (!html || html.trim().length === 0) {
+        throw new Error('Empty response from server');
+      }
+
+      document.open();
+      document.write(html);
+      document.close();
+
+    } catch (err) {
+      console.error('Analysis error:', err);
+      showError('Analysis failed: ' + err.message);
+      submitBtn.classList.remove('loading');
+      submitBtn.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
